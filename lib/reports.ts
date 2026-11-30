@@ -3,7 +3,7 @@ import { getDeviceId } from "./deviceId";
 import { ensureLocationPermission } from "./pings";
 import { supabase } from "./supabase";
 
-export type ReportType = "BREAKDOWN";
+export type ReportType = "BREAKDOWN" | "FULL";
 
 export async function sendReport(
   line: string,

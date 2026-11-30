@@ -16,7 +16,7 @@ function statusColor(bus: RankedBus) {
   return colors.statusRose;
 }
 
-function label(bus: RankedBus) {
+function label(bus: RankedBus): string {
   if (bus.reported_breakdown && bus.stalled) return "En panne";
   if (bus.minutes <= 0) return "Arrivé";
   return `${bus.minutes} min`;
@@ -91,8 +91,9 @@ export default function Eta() {
             <>
               <Text style={styles.etaBusLabel}>Bus 1</Text>
               <Text style={[styles.etaNumber, { color: statusColor(top!) }]}>
-                {top!.minutes} min
+                {label(top!)}
               </Text>
+              {top!.reported_full && <Text style={styles.fullTag}>Plein</Text>}
             </>
           )}
         </View>
@@ -104,9 +105,22 @@ export default function Eta() {
             {rest.map((bus, i) => (
               <View key={i} style={styles.rankingRow}>
                 <Text style={styles.rankingText}>Bus {i + 2}</Text>
-                <Text style={[styles.rankingText, { color: statusColor(bus) }]}>
-                  {label(bus)}
-                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.xs,
+                  }}
+                >
+                  {bus.reported_full && (
+                    <Text style={styles.fullTag}>Plein</Text>
+                  )}
+                  <Text
+                    style={[styles.rankingText, { color: statusColor(bus) }]}
+                  >
+                    {label(bus)}
+                  </Text>
+                </View>
               </View>
             ))}
           </ScrollView>
@@ -201,6 +215,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingVertical: spacing.xs,
+  },
+  fullTag: {
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+    color: colors.statusAmber,
+    backgroundColor: "#FFF3CD",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
   },
   rankingText: { fontSize: fontSize.base, color: colors.textPrimary },
 });

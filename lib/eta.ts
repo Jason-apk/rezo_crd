@@ -8,6 +8,7 @@ export type RankedBus = {
   contributors: number;
   stalled: boolean;
   reported_breakdown: boolean;
+  reported_full: boolean;
 };
 
 export type EtaResult = { buses: RankedBus[] };

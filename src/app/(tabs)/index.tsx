@@ -30,17 +30,22 @@ export default function Home() {
   const [line, setLine] = useState<string>(lines[0]?.number ?? "");
   const { status, errorMessage, pingCount, session, start, stop } =
     useGpsPing();
-  const [breakdownOn, setBreakdownOn] = useState(false);
-  const breakdownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  //const [breakdownOn, setBreakdownOn] = useState(false);
+  //const breakdownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [locationState, setLocationState] =
     useState<PermissionState>("unknown");
+  const [checkingPosition, setCheckingPosition] = useState(false);
+  const [activeReport, setActiveReport] = useState<"BREAKDOWN" | "FULL" | null>(
+    null,
+  );
+  const reportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (session) setLine(session.line);
   }, [session]);
   useEffect(
     () => () => {
-      if (breakdownTimer.current) clearTimeout(breakdownTimer.current);
+      if (reportTimer.current) clearTimeout(reportTimer.current);
     },
     [],
   );
@@ -71,33 +76,45 @@ export default function Home() {
       return;
     }
 
-    // Vérification de position AVANT la confirmation de démarrage
+    setCheckingPosition(true); // feedback immédiat, avant tout calcul
+
+    let dist: number | null = null;
     try {
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      const dist = distanceToNearestStop(
+      dist = distanceToNearestStop(
         line,
         pos.coords.latitude,
         pos.coords.longitude,
       );
-      if (dist !== null && dist > OFF_LINE_THRESHOLD_M) {
-        Alert.alert(
-          "Es-tu bien sur cette ligne ?",
-          `Ta position semble loin du trajet de ${getLineName(line)}. Veux-tu quand même commencer le partage ?`,
-          [
-            { text: "Annuler", style: "cancel" },
-            { text: "Oui, commencer", onPress: confirmStart },
-          ],
-        );
-        return;
-      }
     } catch {
-      // position indisponible : on laisse la confirmation normale décider,
-      // startBackgroundPing gérera le refus de permission le cas échéant
+      // position indisponible : on continue avec une confirmation normale
+    } finally {
+      setCheckingPosition(false);
     }
 
-    confirmStart();
+    if (dist !== null && dist > OFF_LINE_THRESHOLD_M) {
+      // UNE SEULE alerte qui fait les deux choses : avertir ET confirmer
+      Alert.alert(
+        "Es-tu bien sur cette ligne ?",
+        `Ta position semble loin du trajet de ${getLineName(line)}. Commencer quand même le partage ?`,
+        [
+          { text: "Annuler", style: "cancel" },
+          { text: "Commencer quand même", onPress: () => start(line, 0) },
+        ],
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Commencer le partage ?",
+      `Tu vas partager ta position sur la ligne ${getLineName(line)}.`,
+      [
+        { text: "Annuler", style: "cancel" },
+        { text: "Commencer", onPress: () => start(line, 0) },
+      ],
+    );
   }
 
   function confirmStart() {
@@ -115,26 +132,31 @@ export default function Home() {
     if (status !== "connected") {
       Alert.alert(
         "Connecte-toi d'abord",
-        "Tu dois partager ta position pour signaler une panne.",
+        "Tu dois partager ta position pour faire un signalement.",
       );
       return;
     }
     Alert.alert(
-      "Signaler une panne ?",
-      "Les autres usagers verront que ton bus semble à l'arrêt ou en panne.",
+      "Que veux-tu signaler ?",
+      "Les autres usagers verront ce signalement sur ce bus.",
       [
         { text: "Annuler", style: "cancel" },
-        { text: "Signaler", style: "destructive", onPress: confirmReport },
+        { text: "Bus complet", onPress: () => confirmReport("FULL") },
+        {
+          text: "En panne",
+          style: "destructive",
+          onPress: () => confirmReport("BREAKDOWN"),
+        },
       ],
     );
   }
 
-  async function confirmReport() {
-    const r = await sendReport(line, 0);
+  async function confirmReport(type: "BREAKDOWN" | "FULL") {
+    const r = await sendReport(line, 0, type);
     if (r === "ok" || r === "duplicate") {
-      setBreakdownOn(true);
-      breakdownTimer.current = setTimeout(
-        () => setBreakdownOn(false),
+      setActiveReport(type);
+      reportTimer.current = setTimeout(
+        () => setActiveReport(null),
         10 * 60 * 1000,
       );
     } else {
@@ -182,9 +204,11 @@ export default function Home() {
           <PowerButton
             connected={status === "connected"}
             onPress={handlePowerPress}
-            disabled={status === "connecting"}
+            disabled={status === "connecting" || checkingPosition}
           />
-          <Text style={styles.bottomLabel}>{bottomLabel}</Text>
+          <Text style={styles.bottomLabel}>
+            {checkingPosition ? "Vérification de ta position…" : bottomLabel}
+          </Text>
           {status === "connected" && (
             <Text style={styles.statsText}>
               Contributions envoyées : {pingCount}
@@ -197,7 +221,7 @@ export default function Home() {
 
         <View style={{ flex: 1 }} />
 
-        <ReportFab onPress={handleReportPress} active={breakdownOn} />
+        <ReportFab onPress={handleReportPress} active={activeReport !== null} />
       </View>
     </SafeAreaView>
   );
