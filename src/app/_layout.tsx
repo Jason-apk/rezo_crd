@@ -27,6 +27,7 @@ export default function RootLayout() {
       <Stack.Screen name="splash" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="eta" />
+      <Stack.Screen name="map" />
     </Stack>
   );
 }

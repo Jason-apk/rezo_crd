@@ -4,9 +4,11 @@ import { FeedbackOverlay } from "@/components/feedback-overlay";
 import { InlineLoader } from "@/components/inline-loader";
 import { usePostTripFeedback } from "@/hooks/usePostTripFeedback";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useWaitHeartbeat } from "../../hooks/useWaitHeartbeat";
+import { logEvent } from "../../lib/analytics";
 import { useEta, type RankedBus } from "../../lib/eta";
 import { getLineName, getStops } from "../../lib/stops";
 
@@ -54,6 +56,13 @@ export default function Eta() {
   else if (!top) variant = "no_tracking";
   else if (top.reported_breakdown && top.stalled) variant = "panne";
   else if (arrived) variant = "arrived";
+
+  // dans le composant de l'écran ETA :
+  useWaitHeartbeat(true);
+
+  useEffect(() => {
+    logEvent("eta_view"); // une fois à l'ouverture, et à chaque changement d'arrêt
+  }, [stopId]);
 
   return (
     <SafeAreaView
@@ -127,8 +136,16 @@ export default function Eta() {
         )}
         {showFeedback && <FeedbackOverlay onRespond={handleFeedback} />}
       </View>
-      <View style={{ marginBottom: 60 }}>
-        <AppButton title="← Changer d'arrêt" onPress={() => router.back()} />
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <AppButton
+          title="🗺️ Carte"
+          onPress={() =>
+            router.push({ pathname: "/map", params: { line, stopId } })
+          }
+        />
+        <View style={{ flex: 1 }}>
+          <AppButton title="← Changer d'arrêt" onPress={() => router.back()} />
+        </View>
       </View>
     </SafeAreaView>
   );
