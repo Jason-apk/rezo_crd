@@ -12,16 +12,19 @@ import { logEvent } from "../../lib/analytics";
 import { useEta, type RankedBus } from "../../lib/eta";
 import { getLineName, getStops } from "../../lib/stops";
 
-function statusColor(bus: RankedBus) {
-  if (bus.status === "GREEN") return colors.statusGreen;
-  if (bus.status === "ORANGE") return colors.statusAmber;
-  return colors.statusRose;
-}
-
 function label(bus: RankedBus): string {
+  if (bus.passed)
+    return bus.next_stop_name ? `→ ${bus.next_stop_name}` : "Déjà passé";
   if (bus.reported_breakdown && bus.stalled) return "En panne";
   if (bus.minutes <= 0) return "Arrivé";
   return `${bus.minutes} min`;
+}
+
+function statusColor(bus: RankedBus) {
+  if (bus.status === "GRAY") return colors.statusGray;
+  if (bus.status === "GREEN") return colors.statusGreen;
+  if (bus.status === "ORANGE") return colors.statusAmber;
+  return colors.statusRose;
 }
 
 export default function Eta() {
@@ -32,15 +35,21 @@ export default function Eta() {
     line: string;
     stopId: string;
   }>();
-  const { buses, loading, offline } = useEta(stopId ?? null, line ?? null);
+  const { buses, loading, hasLoadedOnce, offline } = useEta(
+    stopId ?? null,
+    line ?? null,
+  );
 
   const stopName = line
     ? getStops(line).find((s) => s.id === stopId)?.name
     : undefined;
   // la liste affichée ignore les N premiers bus "traités"
   const visibleBuses = buses.slice(dismissedCount);
-  const top = visibleBuses[0];
-  const rest = visibleBuses.slice(1);
+  const activeBuses = visibleBuses.filter((b) => !b.passed);
+  const passedBuses = visibleBuses.filter((b) => b.passed);
+
+  const top = activeBuses[0];
+  const rest = activeBuses.slice(1);
 
   const arrived = !!top && top.minutes <= 0 && !top.stalled;
   const { showFeedback, respond } = usePostTripFeedback(arrived);
@@ -53,7 +62,9 @@ export default function Eta() {
   let variant: "normal" | "panne" | "arrived" | "offline" | "no_tracking" =
     "normal";
   if (offline) variant = "offline";
-  else if (!top) variant = "no_tracking";
+  else if (!top && passedBuses.length === 0) variant = "no_tracking";
+  else if (!top && passedBuses.length > 0)
+    variant = "no_tracking"; // reste "aucun bus à venir", mais la liste ci-dessous montrera les bus passés
   else if (top.reported_breakdown && top.stalled) variant = "panne";
   else if (arrived) variant = "arrived";
 
@@ -73,6 +84,25 @@ export default function Eta() {
         barStyle={"dark-content"}
         backgroundColor={colors.background}
       />
+
+      {!hasLoadedOnce ? (
+        <InlineLoader />
+      ) : !top ? (
+        <Text style={styles.etaMessage}>
+          {passedBuses.length > 0
+            ? "Le prochain bus n'est pas encore détecté"
+            : "Aucun bus détecté pour l'instant"}
+        </Text>
+      ) : (
+        <>
+          <Text style={styles.etaBusLabel}>Bus 1</Text>
+          <Text style={[styles.etaNumber, { color: statusColor(top) }]}>
+            {label(top)}
+          </Text>
+          {top.reported_full && <Text style={styles.fullTag}>Plein</Text>}
+        </>
+      )}
+
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.headerLine}>{line ? getLineName(line) : ""}</Text>
@@ -90,9 +120,11 @@ export default function Eta() {
             </Text>
           ) : variant === "offline" ? (
             <Text style={styles.etaMessage}>Pas de connexion internet</Text>
-          ) : variant === "no_tracking" ? (
+          ) : !top && variant === "no_tracking" ? (
             <Text style={styles.etaMessage}>
-              Aucun suivi disponible pour le moment
+              {passedBuses.length > 0
+                ? "Le prochain bus n'est pas encore détecté"
+                : "Aucun bus détecté pour l'instant"}
             </Text>
           ) : variant === "arrived" ? (
             <Text style={styles.etaMessage}>Le bus est arrivé à ton arrêt</Text>
@@ -134,18 +166,43 @@ export default function Eta() {
             ))}
           </ScrollView>
         )}
+
+        {passedBuses.length > 0 && (
+          <>
+            <Text style={[styles.sectionLabel, { marginTop: spacing.sm }]}>
+              Déjà passés
+            </Text>
+            <ScrollView
+              style={styles.rankingList}
+              showsVerticalScrollIndicator={false}
+            >
+              {passedBuses.map((bus, i) => (
+                <View key={`passed-${i}`} style={styles.rankingRowPassed}>
+                  <Text style={styles.rankingTextPassed}>Bus</Text>
+                  <Text style={styles.rankingTextPassed}>{label(bus)}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          </>
+        )}
+
         {showFeedback && <FeedbackOverlay onRespond={handleFeedback} />}
       </View>
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-evenly",
+          gap: spacing.sm,
+          marginBottom: 80,
+        }}
+      >
+        <AppButton title="← Changer d'arrêt" onPress={() => router.back()} />
         <AppButton
           title="🗺️ Carte"
           onPress={() =>
             router.push({ pathname: "/map", params: { line, stopId } })
           }
         />
-        <View style={{ flex: 1 }}>
-          <AppButton title="← Changer d'arrêt" onPress={() => router.back()} />
-        </View>
       </View>
     </SafeAreaView>
   );
@@ -243,4 +300,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   rankingText: { fontSize: fontSize.base, color: colors.textPrimary },
+  sectionLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  rankingRowPassed: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: spacing.xs,
+    opacity: 0.6,
+  },
+  rankingTextPassed: { fontSize: fontSize.base, color: colors.textSecondary },
 });

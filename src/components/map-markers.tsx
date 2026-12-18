@@ -1,6 +1,6 @@
-import { colors, fontSize, radius } from "@/../../theme/tokens";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
+import { colors, fontSize, radius } from "../../theme/tokens";
 
 type BusMarkerProps = {
   etaLabel: string;

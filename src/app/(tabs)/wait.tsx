@@ -1,8 +1,8 @@
 import { colors, fontSize, radius, spacing } from "@/../theme/tokens";
 import { AppButton } from "@/components/app-button";
 import { LineSelectorRow } from "@/components/line-selector-row";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -19,6 +19,7 @@ const lines = getAvailableLines();
 export default function Wait() {
   const router = useRouter();
   const [line, setLine] = useState<string>(lines[0]?.number ?? "");
+  const [confirming, setConfirming] = useState(false);
   const [stopId, setStopId] = useState<string | null>(null);
   const [stops, setStops] = useState<StopItem[]>(() =>
     lines[0] ? getStops(lines[0].number) : [],
@@ -32,9 +33,16 @@ export default function Wait() {
   const selectedStop = stops.find((s) => s.id === stopId);
 
   function confirm() {
-    if (!line || !stopId) return;
+    if (!line || !stopId || confirming) return; // bloque les clics répétés
+    setConfirming(true);
     router.push({ pathname: "/eta", params: { line, stopId } });
   }
+
+  useFocusEffect(
+    useCallback(() => {
+      setConfirming(false);
+    }, []),
+  );
 
   return (
     <SafeAreaView
@@ -75,7 +83,8 @@ export default function Wait() {
         <AppButton
           title="Voir les bus"
           onPress={confirm}
-          disabled={!stopId}
+          disabled={!line || !stopId}
+          loading={confirming}
           variant="primary"
         />
       </View>

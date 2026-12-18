@@ -11,12 +11,12 @@ export function ReportFab({ onPress, active, disabled }: Props) {
       style={[
         styles.fab,
         {
-          backgroundColor: active ? colors.statusRose : colors.backgroundCard,
+          backgroundColor: active ? colors.statusRose : colors.primary,
           opacity: disabled ? 0.5 : 1,
         },
       ]}
     >
-      <Text style={{ fontSize: 22 }}>{active ? "✓" : "⚠️"}</Text>
+      <Text style={{ fontSize: 30 }}>{active ? "✓" : "⚠️"}</Text>
     </Pressable>
   );
 }
@@ -26,14 +26,14 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: spacing.lg,
     right: spacing.lg,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
   },
 });

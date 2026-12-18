@@ -6,10 +6,10 @@ import {
   Session,
   startBackgroundPing,
   stopBackgroundPing,
-} from "./backgroundPing";
-import { getDeviceId } from "./deviceId";
-import { getLocationPermissionState } from "./permissions";
-import { supabase } from "./supabase";
+} from "../lib/backgroundPing";
+import { getDeviceId } from "../lib/deviceId";
+import { getLocationPermissionState } from "../lib/permissions";
+import { supabase } from "../lib/supabase";
 
 export type ConnectionStatus =
   | "disconnected"

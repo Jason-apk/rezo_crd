@@ -3,10 +3,12 @@ import { supabase } from "./supabase";
 
 export type RankedBus = {
   minutes: number;
-  status: "GREEN" | "ORANGE" | "RED";
-  distance_m: number;
+  status: "GREEN" | "ORANGE" | "RED" | "GRAY";
+  distance_m: number | null;
   contributors: number;
   stalled: boolean;
+  passed: boolean;
+  next_stop_name: string | null;
   reported_breakdown: boolean;
   reported_full: boolean;
 };
@@ -18,6 +20,8 @@ const REFRESH_MS = 10_000;
 export function useEta(stopId: string | null, line: string | null) {
   const [result, setResult] = useState<EtaResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false); // NOUVEAU
+
   const [offline, setOffline] = useState(false);
   const stopRef = useRef(stopId);
   stopRef.current = stopId;
@@ -43,8 +47,10 @@ export function useEta(stopId: string | null, line: string | null) {
 
       setResult(data as EtaResult);
       setOffline(false);
+      setHasLoadedOnce(true);
     } catch {
       setOffline(true);
+      setHasLoadedOnce(true);
     } finally {
       clearTimeout(timeout);
       setLoading(false);
@@ -53,6 +59,8 @@ export function useEta(stopId: string | null, line: string | null) {
 
   useEffect(() => {
     setResult(null);
+    setHasLoadedOnce(false);
+
     if (!stopId || !line) return;
     setLoading(true);
     refresh();
@@ -60,5 +68,5 @@ export function useEta(stopId: string | null, line: string | null) {
     return () => clearInterval(t);
   }, [stopId, line, refresh]);
 
-  return { buses: result?.buses ?? [], loading, offline };
+  return { buses: result?.buses ?? [], loading, hasLoadedOnce, offline };
 }

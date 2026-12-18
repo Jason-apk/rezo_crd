@@ -3,8 +3,7 @@ import { supabase } from "./supabase";
 
 export type LiveBus = {
   id: number;
-  lat: number;
-  lng: number;
+  frac: number;
   contributors: number;
   stalled: boolean;
 };

@@ -2,6 +2,7 @@ import { colors, fontSize, radius, spacing } from "@/../theme/tokens";
 import { LineSelectorRow } from "@/components/line-selector-row";
 import { PowerButton } from "@/components/power-button";
 import { ReportFab } from "@/components/report-fab";
+import { ReportKind, ReportSheet } from "@/components/report-sheet";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useGpsPing } from "../../../hooks/useGpsping";
 import { distanceToNearestStop } from "../../../lib/geofence";
 import {
   getLocationPermissionState,
@@ -21,7 +23,6 @@ import {
 } from "../../../lib/permissions";
 import { sendReport } from "../../../lib/reports";
 import { getAvailableLines, getLineName } from "../../../lib/stops";
-import { useGpsPing } from "../../../lib/useGpsping";
 
 const lines = getAvailableLines();
 const OFF_LINE_THRESHOLD_M = 100;
@@ -38,6 +39,8 @@ export default function Home() {
   const [activeReport, setActiveReport] = useState<"BREAKDOWN" | "FULL" | null>(
     null,
   );
+  const [sheetOpen, setSheetOpen] = useState(false);
+
   const reportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -136,19 +139,24 @@ export default function Home() {
       );
       return;
     }
-    Alert.alert(
-      "Que veux-tu signaler ?",
-      "Les autres usagers verront ce signalement sur ce bus.",
-      [
-        { text: "Annuler", style: "cancel" },
-        { text: "Bus complet", onPress: () => confirmReport("FULL") },
-        {
-          text: "En panne",
-          style: "destructive",
-          onPress: () => confirmReport("BREAKDOWN"),
-        },
-      ],
-    );
+    setSheetOpen(true);
+  }
+
+  async function handleSheetSelect(kind: ReportKind) {
+    setSheetOpen(false);
+    const r = await sendReport(line, 0, kind);
+    if (r === "ok" || r === "duplicate") {
+      setActiveReport(kind);
+      reportTimer.current = setTimeout(
+        () => setActiveReport(null),
+        10 * 60 * 1000,
+      );
+    } else {
+      Alert.alert(
+        "Échec",
+        "Le signalement n'a pas pu être envoyé. Réessaie dans un instant.",
+      );
+    }
   }
 
   async function confirmReport(type: "BREAKDOWN" | "FULL") {
@@ -183,14 +191,12 @@ export default function Home() {
           <Text style={styles.title}>Réseau REZO</Text>
           <WhatsAppButton variant="corner" />
         </View>
-
         <LineSelectorRow
           lines={lines}
           selected={line}
           onSelect={setLine}
           disabled={status === "connected" || status === "connecting"}
         />
-
         {locationState === "denied" && (
           <View style={styles.warningBanner}>
             <Text style={styles.warningText}>
@@ -199,7 +205,6 @@ export default function Home() {
             </Text>
           </View>
         )}
-
         <View style={styles.centerZone}>
           <PowerButton
             connected={status === "connected"}
@@ -218,10 +223,13 @@ export default function Home() {
             <Text style={styles.statusError}>{errorMessage}</Text>
           )}
         </View>
-
         <View style={{ flex: 1 }} />
-
         <ReportFab onPress={handleReportPress} active={activeReport !== null} />
+        <ReportSheet
+          visible={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          onSelect={handleSheetSelect}
+        />{" "}
       </View>
     </SafeAreaView>
   );
